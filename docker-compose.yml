@@ -1,0 +1,9 @@
+services:
+  solr:
+    image: solr
+    ports:
+     - "8983:8983"
+    volumes:
+      - data:/var/solr
+volumes:
+  data:
