@@ -15,13 +15,6 @@ pip-delete-this-directory.txt
 dist/
 build/
 
-# Data files
-data/
-*.csv
-*.json
-*.jsonl
-*.zip
-
 # Environment variables
 .env
 
