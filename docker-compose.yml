@@ -4,7 +4,7 @@ services:
     ports:
       - "8984:8983"
     volumes:
-      - data:/var/solr
+      - ./solrdata:/var/solr/data
       - ./solr/conf:/opt/solr/server/solr/configsets/news_core/conf
     command:
       - solr-precreate
@@ -21,10 +21,8 @@ services:
       - NODE_ENV=development
     volumes:
       - ./frontend:/app
+      - ./data:/data
       - /app/node_modules
     command: sh -c "npm install && npm run dev"
     depends_on:
       - solr
-
-volumes:
-  data:

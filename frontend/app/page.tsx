@@ -29,12 +29,27 @@ export default function Home() {
   const [results, setResults] = useState<Article[]>([])
   const [loading, setLoading] = useState<boolean>(false)
   const [error, setError] = useState<string | null>(null)
+  const [reindexing, setReindexing] = useState<boolean>(false)
+  const [reindexMessage, setReindexMessage] = useState<string | null>(null)
+  const [documentCount, setDocumentCount] = useState<number | null>(null)
+  const [reindexProgress, setReindexProgress] = useState<{ current: number; total: number; status: string } | null>(null)
+
+  const fetchDocumentCount = async () => {
+    try {
+      const response = await axios.get<{ count: number }>('/api/count')
+      setDocumentCount(response.data.count)
+    } catch (err) {
+      console.error('Failed to load document count:', err)
+    }
+  }
 
   useEffect(() => {
-    // Fetch categories on mount
+    // Fetch categories and document count on mount
     axios.get<{ categories: string[] }>('/api/categories')
       .then(res => setCategories(res.data.categories))
       .catch(err => console.error('Failed to load categories:', err))
+    
+    fetchDocumentCount()
   }, [])
 
   const handleSearch = async (e: FormEvent<HTMLFormElement>) => {
@@ -61,10 +76,70 @@ export default function Home() {
     }
   }
 
+  const handleReindex = async () => {
+    setReindexing(true)
+    setReindexMessage(null)
+    setError(null)
+    setReindexProgress(null)
+
+    // Start polling for progress
+    const progressInterval = setInterval(async () => {
+      try {
+        const progressResponse = await axios.get<{ current: number; total: number; status: string }>('/api/reindex/progress')
+        setReindexProgress(progressResponse.data)
+        
+        if (progressResponse.data.status === 'complete' || progressResponse.data.status === 'error') {
+          clearInterval(progressInterval)
+        }
+      } catch (err) {
+        console.error('Failed to fetch progress:', err)
+      }
+    }, 500) // Poll every 500ms
+
+    try {
+      const response = await axios.post<{ success: boolean; message?: string; error?: string; count?: number }>('/api/reindex')
+      clearInterval(progressInterval)
+      
+      if (response.data.success) {
+        setReindexMessage(response.data.message || `Successfully indexed ${response.data.count} documents`)
+        // Refresh categories and document count after reindexing
+        axios.get<{ categories: string[] }>('/api/categories')
+          .then(res => setCategories(res.data.categories))
+          .catch(err => console.error('Failed to reload categories:', err))
+        fetchDocumentCount()
+        // Clear progress after a delay
+        setTimeout(() => setReindexProgress(null), 3000)
+      } else {
+        setError(response.data.error || 'Reindexing failed')
+        setReindexProgress(null)
+      }
+    } catch (err) {
+      clearInterval(progressInterval)
+      setError(err instanceof Error ? err.message : 'Reindexing failed')
+      setReindexProgress(null)
+    } finally {
+      setReindexing(false)
+    }
+  }
+
   return (
     <div className="app">
       <header className="header">
-        <h1>News Search</h1>
+        <div>
+          <h1>News Search</h1>
+          {documentCount !== null && (
+            <div style={{ fontSize: '0.9rem', marginTop: '0.5rem', opacity: 0.9 }}>
+              {documentCount.toLocaleString()} document{documentCount !== 1 ? 's' : ''} indexed
+            </div>
+          )}
+        </div>
+        <button
+          onClick={handleReindex}
+          disabled={reindexing}
+          className="reindex-button"
+        >
+          {reindexing ? 'Reindexing...' : 'Reindex'}
+        </button>
       </header>
       <main className="main">
         <form onSubmit={handleSearch} className="search-form">
@@ -111,6 +186,34 @@ export default function Home() {
         </form>
 
         {error && <div className="error">Error: {error}</div>}
+        {reindexMessage && <div style={{ padding: '12px', backgroundColor: '#d4edda', color: '#155724', borderRadius: '4px', marginBottom: '16px' }}>{reindexMessage}</div>}
+        
+        {reindexProgress && reindexProgress.status === 'running' && (
+          <div style={{ marginBottom: '16px' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '8px', fontSize: '0.9rem', color: '#666' }}>
+              <span>Indexing documents...</span>
+              <span>{reindexProgress.current.toLocaleString()} / {reindexProgress.total.toLocaleString()}</span>
+            </div>
+            <div style={{ width: '100%', height: '24px', backgroundColor: '#e0e0e0', borderRadius: '12px', overflow: 'hidden' }}>
+              <div
+                style={{
+                  width: `${(reindexProgress.current / reindexProgress.total) * 100}%`,
+                  height: '100%',
+                  backgroundColor: '#27ae60',
+                  transition: 'width 0.3s ease',
+                  display: 'flex',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  color: 'white',
+                  fontSize: '0.75rem',
+                  fontWeight: '500'
+                }}
+              >
+                {reindexProgress.total > 0 && `${Math.round((reindexProgress.current / reindexProgress.total) * 100)}%`}
+              </div>
+            </div>
+          </div>
+        )}
 
         <div className="results">
           {results.length > 0 && (
