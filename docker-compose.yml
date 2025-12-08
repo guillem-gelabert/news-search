@@ -2,8 +2,29 @@ services:
   solr:
     image: solr
     ports:
-     - "8983:8983"
+      - "8984:8983"
     volumes:
       - data:/var/solr
+      - ./solr/conf:/opt/solr/server/solr/configsets/news_core/conf
+    command:
+      - solr-precreate
+      - news_core
+
+  frontend:
+    image: node:22-alpine
+    working_dir: /app
+    ports:
+      - "3001:3000"
+    environment:
+      - SOLR_URL=http://solr:8983
+      - SOLR_CORE=news_core
+      - NODE_ENV=development
+    volumes:
+      - ./frontend:/app
+      - /app/node_modules
+    command: sh -c "npm install && npm run dev"
+    depends_on:
+      - solr
+
 volumes:
   data:

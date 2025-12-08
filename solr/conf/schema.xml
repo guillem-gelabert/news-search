@@ -1,7 +1,7 @@
 {
   "responseHeader":{
     "status":0,
-    "QTime":9
+    "QTime":2
   },
   "schema":{
     "name":"default-config",
@@ -1157,12 +1157,30 @@
       "indexed":false,
       "stored":false
     },{
+      "name":"authors",
+      "type":"text_general"
+    },{
+      "name":"category",
+      "type":"text_general"
+    },{
+      "name":"date",
+      "type":"pdates"
+    },{
+      "name":"headline",
+      "type":"text_general"
+    },{
       "name":"id",
       "type":"string",
       "multiValued":false,
       "indexed":true,
       "required":true,
       "stored":true
+    },{
+      "name":"link",
+      "type":"text_general"
+    },{
+      "name":"short_description",
+      "type":"text_general"
     }],
     "dynamicFields":[{
       "name":"*_txt_en_split_tight",
@@ -1511,6 +1529,26 @@
       "indexed":true,
       "stored":true
     }],
-    "copyFields":[ ]
+    "copyFields":[{
+      "source":"short_description",
+      "dest":"short_description_str",
+      "maxChars":256
+    },{
+      "source":"link",
+      "dest":"link_str",
+      "maxChars":256
+    },{
+      "source":"category",
+      "dest":"category_str",
+      "maxChars":256
+    },{
+      "source":"headline",
+      "dest":"headline_str",
+      "maxChars":256
+    },{
+      "source":"authors",
+      "dest":"authors_str",
+      "maxChars":256
+    }]
   }
 }
